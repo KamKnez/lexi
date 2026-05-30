@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lexi – Klickdummy v3</title>
+<link rel="icon" href="avatar.svg">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ═══ Design-Tokens (Lexi CD, Gesamtdokumentation 13.05) ═══════════════ */
+:root{
+  --red:#E30613;        /* Signal-Rot – Brand, CTAs, Haken, aktiv */
+  --red-hover:#C8050F;  /* Dunkel-Rot – Hover */
+  --red-tint:#FCE8E9;   /* heller roter Tint – Hover/Focus */
+  --anthracite:#434343; /* Fließtext, Headlines, UI-Text */
+  --sand:#F7F4F1;       /* Seitenhintergrund, Cards */
+  --grey:#6B6B6B;       /* Sekundärtext, Labels */
+  --success:#10B981;
+  --warning:#F59E0B;
+  --line:#E5E0DB;
+  --dark:#1A1A1A;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  background:var(--sand);color:var(--anthracite);
+  font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Focus (WCAG 2.1 AA – 3px Ring Signal-Rot, 2px Offset) */
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible,.tap:focus-visible{
+  outline:3px solid var(--red);outline-offset:2px;border-radius:6px;
+}
+
+/* ═══ Prototyp-Leiste ══════════════════════════════════════════════════ */
+#proto{
+  position:fixed;top:0;left:0;right:0;z-index:1000;height:40px;
+  background:var(--dark);color:#fff;display:flex;align-items:center;gap:10px;
+  padding:0 14px;font-size:12px;
+}
+#proto .pt{font-weight:700;letter-spacing:.3px}
+#proto .pb{background:var(--red);font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.4px}
+#proto .ind{color:#9a9a9a;margin-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#proto #back{margin-left:auto;font:inherit;font-size:11px;font-weight:700;color:#fff;background:transparent;border:1.5px solid #555;border-radius:6px;padding:4px 12px;cursor:pointer;transition:background .15s}
+#proto #back:hover:not([disabled]){background:#333}
+#proto #back[disabled]{opacity:.35;cursor:default}
+
+/* ═══ Top-Nav (Desktop ≥720) ═══════════════════════════════════════════ */
+.topnav{display:none}
+
+/* ═══ App ══════════════════════════════════════════════════════════════ */
+#app{margin-top:40px;padding-bottom:84px;min-height:calc(100vh - 40px)}
+.screen{display:none;animation:fade .2s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.wrap{max-width:680px;margin:0 auto;padding:20px 18px 40px}
+
+/* ═══ Hero (dunkel – „Signal-Rot auf Schwarz", App-Header) ═════════════ */
+.hero{background:radial-gradient(120% 120% at 80% 0%,#2a2a2a 0%,#161616 60%);color:#fff;padding:26px 18px 30px;position:relative;overflow:hidden}
+.hero .para{position:absolute;right:-10px;top:30px;font-size:230px;font-weight:800;color:var(--red);opacity:.12;line-height:1;pointer-events:none}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:relative;z-index:2}
+.logo-plate{background:#ECECEC;border-radius:14px;padding:12px 16px;display:inline-flex}
+.logo-plate img{height:34px;width:auto;display:block}
+.hero .avatar{width:74px;height:auto;flex-shrink:0;filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
+.hero h1{font-size:30px;font-weight:800;line-height:1.15;margin:22px 0 10px;position:relative;z-index:2}
+.hero h1 em{font-style:normal;color:var(--red)}
+.hero p{font-size:15px;color:rgba(255,255,255,.72);max-width:440px;position:relative;z-index:2}
+.hero .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px;position:relative;z-index:2}
+.chip{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#ddd;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);padding:5px 12px;border-radius:100px}
+
+/* ═══ Sections / Headlines ═════════════════════════════════════════════ */
+.section{margin-top:26px}
+.eyebrow{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--grey);margin-bottom:12px}
+.h1{font-size:26px;font-weight:700;line-height:1.2;margin-bottom:8px}
+.h2{font-size:20px;font-weight:600;line-height:1.25}
+.lead{font-size:15px;color:var(--grey);margin-bottom:16px}
+
+/* ═══ Persona-Szenario-Karten ══════════════════════════════════════════ */
+.scn-card{
+  background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;
+  margin-bottom:14px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;
+  display:block;width:100%;text-align:left;font:inherit;color:inherit;
+}
+.scn-card:hover{border-color:var(--red);box-shadow:0 6px 22px rgba(227,6,19,.10);transform:translateY(-2px)}
+.scn-head{display:flex;align-items:center;gap:13px;margin-bottom:12px}
+.scn-badge{width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.scn-who .nm{font-size:16px;font-weight:700;color:var(--dark)}
+.scn-who .rl{font-size:12.5px;color:var(--grey)}
+.scn-quote{font-size:14.5px;line-height:1.5;color:var(--anthracite)}
+.scn-quote .q{color:var(--red);font-weight:700}
+.scn-go{margin-top:14px;font-size:13px;font-weight:700;color:var(--red);display:flex;align-items:center;gap:6px}
+
+/* ═══ Feature-Grid (6 Kernfunktionen) ══════════════════════════════════ */
+.feat-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.feat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.feat .no{font-size:12px;font-weight:800;color:var(--red);letter-spacing:.05em}
+.feat h3{font-size:15px;font-weight:700;color:var(--dark);margin:5px 0 3px}
+.feat p{font-size:13px;color:var(--grey)}
+
+/* ═══ Sub-Header (App-Screens) ═════════════════════════════════════════ */
+.subhead{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:40px;z-index:90}
+.subhead img{height:24px}
+.subhead .crumb{font-size:13px;color:var(--grey);font-weight:600}
+.subhead .crumb b{color:var(--dark)}
+
+/* ═══ Szenario-Intro-Box ═══════════════════════════════════════════════ */
+.persona-box{background:var(--dark);color:#fff;border-radius:16px;padding:22px;margin-bottom:18px;position:relative;overflow:hidden}
+.persona-box .avatar{position:absolute;right:-14px;bottom:-14px;width:96px;opacity:.9}
+.persona-box .pb-badge{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;background:var(--red);padding:4px 11px;border-radius:100px;margin-bottom:12px}
+.persona-box h2{font-size:21px;font-weight:700;margin-bottom:6px;max-width:78%}
+.persona-box p{font-size:14px;color:rgba(255,255,255,.78);max-width:78%}
+
+/* ═══ Alert ════════════════════════════════════════════════════════════ */
+.alert{background:#FFF8E8;border-left:4px solid var(--warning);border-radius:0 10px 10px 0;padding:13px 15px;font-size:13.5px;margin-bottom:16px;display:flex;gap:10px;align-items:flex-start}
+.alert.info{background:var(--red-tint);border-left-color:var(--red)}
+.alert b{color:var(--dark)}
+
+/* ═══ Checklist ════════════════════════════════════════════════════════ */
+.cl-head{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px}
+.cl-head h1{font-size:21px;font-weight:800;color:var(--dark);line-height:1.25;margin-bottom:10px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tag{font-size:11px;font-weight:600;padding:3px 10px;border-radius:100px;background:var(--red-tint);color:var(--red)}
+.meta{font-size:12px;color:var(--grey);display:flex;flex-wrap:wrap;gap:14px}
+
+.progress-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 20px;margin-bottom:14px;display:flex;align-items:center;gap:18px}
+.progress-num{font-size:22px;font-weight:800;color:var(--dark);line-height:1}
+.progress-sub{font-size:11px;color:var(--grey)}
+.bar-wrap{flex:1}
+.bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar-fill{height:100%;width:0;background:var(--red);border-radius:5px;transition:width .35s ease}
+.bar-pct{font-size:11px;color:var(--grey);text-align:right;margin-top:5px}
+
+.checklist{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:16px}
+.check-item{display:flex;align-items:flex-start;gap:13px;padding:15px 18px;border-bottom:1px solid var(--sand);cursor:pointer;transition:background .12s}
+.check-item:last-of-type{border-bottom:none}
+.check-item:hover{background:#FCFBFA}
+.checkbox{width:24px;height:24px;border:2px solid #CBC9C6;border-radius:7px;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;transition:all .2s}
+.check-item.checked .checkbox{background:var(--red);border-color:var(--red);box-shadow:0 0 0 3px var(--red-tint)}
+.check-body{flex:1}
+.check-title{font-size:15px;font-weight:600;color:var(--dark);line-height:1.4}
+.check-item.checked .check-title{text-decoration:line-through;color:var(--grey)}
+.check-ref{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--grey);margin-top:3px}
+.info-btn{width:24px;height:24px;border-radius:50%;background:var(--red-tint);color:var(--red);border:none;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0;margin-top:1px;transition:background .12s}
+.info-btn:hover{background:#F8D4D7}
+.info-expand{display:none;font-size:13.5px;line-height:1.6;color:var(--anthracite);background:#FBFAF9;border-top:1px solid var(--line);padding:13px 18px 15px 55px}
+.info-expand.open{display:block}
+
+/* ═══ Buttons ══════════════════════════════════════════════════════════ */
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:inherit;font-size:15px;font-weight:700;border-radius:8px;padding:12px 24px;cursor:pointer;border:2px solid transparent;transition:background .15s,transform .15s}
+.btn-primary{background:var(--red);color:#fff}
+.btn-primary:hover{background:var(--red-hover);transform:scale(1.02)}
+.btn-secondary{background:transparent;border-color:var(--red);color:var(--red)}
+.btn-secondary:hover{background:var(--red-tint)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-block{width:100%;text-align:center}
+
+/* ═══ Listenscreens (Checklisten / Wissen) ═════════════════════════════ */
+.list-item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 18px;margin-bottom:11px;cursor:pointer;display:flex;gap:13px;align-items:flex-start;transition:border-color .15s,box-shadow .15s}
+.list-item:hover{border-color:var(--red);box-shadow:0 4px 16px rgba(227,6,19,.08)}
+.li-type{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:4px;white-space:nowrap;margin-top:2px;background:var(--red-tint);color:var(--red)}
+.li-type.ex{background:#E7F7F0;color:#0c8a5f}
+.list-item h3{font-size:15px;font-weight:700;color:var(--dark);margin-bottom:3px}
+.list-item p{font-size:12.5px;color:var(--grey)}
+
+/* ═══ Timeline (Wissen / AI-Act) ═══════════════════════════════════════ */
+.timeline{display:flex;position:relative;padding:14px 0 4px}
+.timeline::before{content:'';position:absolute;top:24px;left:8%;right:8%;height:3px;background:var(--line)}
+.tl{flex:1;text-align:center;position:relative;z-index:1}
+.tl .dot{width:18px;height:18px;border-radius:50%;background:var(--line);border:3px solid var(--sand);box-shadow:0 0 0 2px var(--line);display:inline-block;margin-bottom:8px}
+.tl.past .dot{background:var(--dark);box-shadow:0 0 0 2px var(--dark)}
+.tl.now .dot{background:var(--red);box-shadow:0 0 0 2px var(--sand),0 0 0 4px var(--red)}
+.tl .d{font-size:11px;font-weight:700;color:var(--anthracite)}
+.tl .l{font-size:10.5px;color:var(--grey);line-height:1.25}
+.tl.now .l{color:var(--red);font-weight:600}
+
+/* ═══ Summary / Success ════════════════════════════════════════════════ */
+.summary{background:#fff;border:1px solid var(--line);border-radius:16px;padding:30px 22px;text-align:center}
+.summary .ic{width:64px;height:auto;margin:0 auto 14px;display:block}
+.summary h2{font-size:22px;font-weight:800;color:var(--dark);margin-bottom:8px}
+.summary p{font-size:14.5px;color:var(--grey);max-width:420px;margin:0 auto 20px}
+.summary .stat{font-size:38px;font-weight:800;color:var(--red);line-height:1}
+
+/* ═══ Disclaimer / Footer ══════════════════════════════════════════════ */
+.disclaimer{font-size:11.5px;color:var(--grey);text-align:center;margin-top:24px;line-height:1.5}
+
+/* ═══ Bottom-Nav (Mobile – 4 Icons, aktives rot) ═══════════════════════ */
+.bottomnav{position:fixed;bottom:0;left:0;right:0;z-index:200;height:64px;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.bn{flex:1;background:none;border:none;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--grey);padding:8px 0;position:relative}
+.bn svg{width:22px;height:22px}
+.bn span{font-size:10.5px;font-weight:600}
+.bn.active{color:var(--red)}
+.bn.active::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:26px;height:3px;background:var(--red);border-radius:0 0 3px 3px}
+
+/* ═══ Responsive – Desktop ≥720px (Top-Nav statt Bottom-Nav) ═══════════ */
+@media (min-width:720px){
+  .wrap{max-width:760px;padding:28px 24px 48px}
+  .hero{padding:40px 32px 44px}
+  .hero h1{font-size:40px}
+  .hero .avatar{width:96px}
+  .feat-grid{grid-template-columns:1fr 1fr;gap:14px}
+  .scn-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .scn-grid .scn-card{margin-bottom:0}
+
+  .bottomnav{display:none}
+  #app{padding-bottom:40px}
+  .topnav{display:flex;align-items:center;gap:8px;height:64px;background:#fff;border-bottom:1px solid var(--line);padding:0 28px;position:sticky;top:40px;z-index:200}
+  .topnav .tn-logo{height:30px;cursor:pointer;margin-right:18px}
+  .topnav .tn-link{font-size:14px;font-weight:600;color:var(--grey);background:none;border:none;font-family:inherit;cursor:pointer;padding:8px 14px;border-radius:7px;transition:color .15s,background .15s}
+  .topnav .tn-link:hover{color:var(--dark);background:var(--sand)}
+  .topnav .tn-link.active{color:var(--red)}
+  .topnav .tn-login{margin-left:auto;font-size:13px;font-weight:600;color:var(--red);border:1.5px solid var(--red);background:none;font-family:inherit;border-radius:7px;padding:8px 16px;cursor:pointer}
+  .subhead{top:104px}
+}
+@media (min-width:720px){.scn-stack{display:none}}
+@media (max-width:719px){.scn-grid{display:block}}
+</style>
+</head>
+<body>
+
+<!-- ══════ PROTOTYP-LEISTE ══════ -->
+<div id="proto">
+  <span class="pt">Lexi</span>
+  <span class="pb">Klickdummy v3</span>
+  <span class="ind" id="ind">Start</span>
+  <button id="back" disabled onclick="goBack()">← Zurück</button>
+</div>
+
+<!-- ══════ TOP-NAV (Desktop) ══════ -->
+<nav class="topnav">
+  <img class="tn-logo" src="logo.svg" alt="Lexi" onclick="go('s-home')">
+  <button class="tn-link" data-nav="s-home" onclick="go('s-home')">Start</button>
+  <button class="tn-link" data-nav="s-checklists" onclick="go('s-checklists')">Checklisten</button>
+  <button class="tn-link" data-nav="s-wissen" onclick="go('s-wissen')">Wissenshub</button>
+  <button class="tn-link" data-nav="s-home" onclick="go('s-home');scrollToScn()">Szenarien</button>
+  <button class="tn-login">FH-Login</button>
+</nav>
+
+<div id="app">
+
+<!-- ═════════════════ HOME ═════════════════ -->
+<section id="s-home" class="screen active">
+  <div class="hero">
+    <div class="para">§</div>
+    <div class="hero-top">
+      <div class="logo-plate"><img src="logo.svg" alt="Lexi Logo"></div>
+      <img class="avatar" src="avatar.svg" alt="Lexi Avatar">
+    </div>
+    <h1>Rechtswissen,<br>einfach <em>gemacht.</em></h1>
+    <p>Interaktive Checklisten zu DSGVO, AI-Act und Urheberrecht — kostenlos, ohne Anmeldung, in einfacher Sprache.</p>
+    <div class="chips"><span class="chip">DSGVO</span><span class="chip">AI-Act</span><span class="chip">Urheberrecht</span></div>
+  </div>
+
+  <div class="wrap">
+    <div class="alert info">
+      <span>⚡</span>
+      <div><b>AI-Act Phase III</b> tritt im August 2026 in Kraft — neue Pflichten für Hochrisiko-KI im Bildungsbereich. <a style="color:var(--red);font-weight:700;cursor:pointer" onclick="go('s-wissen')">Mehr erfahren →</a></div>
+    </div>
+
+    <div class="section" id="scn-anchor">
+      <div class="eyebrow">Drei Zielgruppen, ein Tool</div>
+      <div class="h2" style="margin-bottom:14px">Wobei brauchst du gerade Klarheit?</div>
+
+      <div class="scn-grid">
+        <button class="scn-card" onclick="go('s-scn-stud')">
+          <div class="scn-head">
+            <div class="scn-badge">ST</div>
+            <div class="scn-who"><div class="nm">Mia, 22</div><div class="rl">Studierende · Bachelorarbeit</div></div>
+          </div>
+          <div class="scn-quote">„Ich hab <span class="q">ChatGPT für meine Thesis</span> genutzt — was muss ich beim AI-Act und Urheberrecht beachten?"</div>
+          <div class="scn-go">Szenario durchklicken →</div>
+        </button>
+
+        <button class="scn-card" onclick="go('s-scn-lehr')">
+          <div class="scn-head">
+            <div class="scn-badge">LE</div>
+            <div class="scn-who"><div class="nm">Prof. Sprung</div><div class="rl">Lehrender · KI in der Lehre</div></div>
+          </div>
+          <div class="scn-quote">„Ich setze <span class="q">KI-Tools in Prüfungen</span> ein — welche Transparenzpflichten gelten für mich?"</div>
+          <div class="scn-go">Szenario durchklicken →</div>
+        </button>
+
+        <button class="scn-card" onclick="go('s-scn-it')">
+          <div class="scn-head">
+            <div class="scn-badge">IT</div>
+            <div class="scn-who"><div class="nm">IT-Verwaltung</div><div class="rl">DSGVO-Compliance</div></div>
+          </div>
+          <div class="scn-quote">„Wir beschaffen <span class="q">neue Software</span> — brauchen wir eine DSFA, einen AVV und was noch?"</div>
+          <div class="scn-go">Szenario durchklicken →</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="eyebrow">6 Kernfunktionen im MVP</div>
+      <div class="feat-grid">
+        <div class="feat"><div class="no">01</div><h3>Interaktive Checklisten</h3><p>Abhakbare Listen zu AI-Act, DSGVO und Urheberrecht.</p></div>
+        <div class="feat"><div class="no">02</div><h3>Szenario-Navigator</h3><p>Beschreib deine Situation — Lexi zeigt die passende Checkliste.</p></div>
+        <div class="feat"><div class="no">03</div><h3>Rechtswissens-Hub</h3><p>Erklärungen in Plain Language. Kein Juristendeutsch.</p></div>
+        <div class="feat"><div class="no">04</div><h3>Volltextsuche & Filter</h3><p>Suche nach Thema, Zielgruppe oder Rechtsbereich.</p></div>
+        <div class="feat"><div class="no">05</div><h3>PDF-Export</h3><p>Ausgefüllte Checklisten als PDF — als Anhang oder Doku.</p></div>
+        <div class="feat"><div class="no">06</div><h3>Progress-Tracking</h3><p>Fortschrittsanzeige pro Kategorie. Sieh wo du stehst.</p></div>
+      </div>
+    </div>
+
+    <p class="disclaimer">Lexi ist kein Ersatz für individuelle Rechtsberatung · Stand: Mai 2026 · FH Joanneum</p>
+  </div>
+</section>
+
+<!-- ═════════════════ SZENARIO 1 · STUDIERENDE ═════════════════ -->
+<section id="s-scn-stud" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb">Szenarien › <b>Studierende</b></span></div>
+  <div class="wrap">
+    <div class="persona-box">
+      <img class="avatar" src="avatar.svg" alt="">
+      <div class="pb-badge">Studierende</div>
+      <h2>Mia, 22 — Bachelorarbeit mit KI</h2>
+      <p>„Ich hab ChatGPT für Recherche und Formulierungen genutzt. Vor der Abgabe will ich sicher sein, dass alles rechtlich passt."</p>
+    </div>
+    <div class="eyebrow">Empfohlene Checkliste</div>
+    <button class="list-item" onclick="go('s-cl-stud')">
+      <span class="li-type">Checkliste</span>
+      <div><h3>KI-Nutzung in der Bachelorarbeit</h3><p>Urheberrecht · AI-Act · DSGVO — 8 Punkte · Studium</p></div>
+    </button>
+    <button class="list-item" onclick="go('s-wissen')">
+      <span class="li-type ex">Erklärung</span>
+      <div><h3>Darf ich KI in meiner Arbeit überhaupt nutzen?</h3><p>FAQ · AI-Act, Prüfungsrecht · Studium</p></div>
+    </button>
+    <div class="row" style="margin-top:8px"><button class="btn btn-secondary btn-block" onclick="go('s-home')">← Zurück zur Übersicht</button></div>
+    <p class="disclaimer">Keine Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ SZENARIO 2 · LEHRENDE ═════════════════ -->
+<section id="s-scn-lehr" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb">Szenarien › <b>Lehrende</b></span></div>
+  <div class="wrap">
+    <div class="persona-box">
+      <img class="avatar" src="avatar.svg" alt="">
+      <div class="pb-badge">Lehrende</div>
+      <h2>Prof. Sprung — KI im Lehrbetrieb</h2>
+      <p>„Ich nutze KI für Aufgaben und Feedback in meiner LV. Welche Pflichten habe ich gegenüber Studierenden und der FH?"</p>
+    </div>
+    <div class="alert"><span>⚡</span><div><b>AI-Act Phase II</b> gilt seit August 2025 — Transparenzpflichten beim KI-Einsatz in Lehre und Prüfungen.</div></div>
+    <div class="eyebrow">Empfohlene Checkliste</div>
+    <button class="list-item" onclick="go('s-cl-lehr')">
+      <span class="li-type">Checkliste</span>
+      <div><h3>KI im Lehrbetrieb — AI-Act-Compliance</h3><p>Transparenz · Prüfungsrecht · DSGVO — 8 Punkte · Lehre</p></div>
+    </button>
+    <button class="list-item" onclick="go('s-wissen')">
+      <span class="li-type ex">Erklärung</span>
+      <div><h3>Was ist der AI-Act? Phasen & Pflichten für Hochschulen</h3><p>Überblick · AI-Act · Lehre & Verwaltung</p></div>
+    </button>
+    <div class="row" style="margin-top:8px"><button class="btn btn-secondary btn-block" onclick="go('s-home')">← Zurück zur Übersicht</button></div>
+    <p class="disclaimer">Keine Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ SZENARIO 3 · IT-VERWALTUNG ═════════════════ -->
+<section id="s-scn-it" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb">Szenarien › <b>IT-Verwaltung</b></span></div>
+  <div class="wrap">
+    <div class="persona-box">
+      <img class="avatar" src="avatar.svg" alt="">
+      <div class="pb-badge">Verwaltung & IT</div>
+      <h2>IT-Verwaltung — Software beschaffen</h2>
+      <p>„Wir wollen ein neues Tool einführen, das personenbezogene Daten verarbeitet. Was müssen wir DSGVO-seitig abklären?"</p>
+    </div>
+    <div class="eyebrow">Empfohlene Checkliste</div>
+    <button class="list-item" onclick="go('s-cl-it')">
+      <span class="li-type">Checkliste</span>
+      <div><h3>Softwarebeschaffung & Datenschutz</h3><p>DSGVO · DSFA · AVV · Vertragsrecht — 8 Punkte · Verwaltung</p></div>
+    </button>
+    <button class="list-item" onclick="go('s-wissen')">
+      <span class="li-type ex">Erklärung</span>
+      <div><h3>Wann brauche ich eine Datenschutz-Folgenabschätzung?</h3><p>Erklärung · DSGVO Art. 35 · Verwaltung</p></div>
+    </button>
+    <div class="row" style="margin-top:8px"><button class="btn btn-secondary btn-block" onclick="go('s-home')">← Zurück zur Übersicht</button></div>
+    <p class="disclaimer">Keine Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ CHECKLISTE · STUDIERENDE ═════════════════ -->
+<section id="s-cl-stud" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb"><a onclick="go('s-scn-stud')" style="cursor:pointer">Studierende</a> › <b>Checkliste</b></span></div>
+  <div class="wrap">
+    <div class="cl-head">
+      <h1>KI-Nutzung in der Bachelorarbeit</h1>
+      <div class="tags"><span class="tag">Urheberrecht</span><span class="tag">AI-Act</span><span class="tag">DSGVO</span></div>
+      <div class="meta"><span>8 Punkte</span><span>Stand: Mai 2026</span></div>
+    </div>
+    <div class="progress-box">
+      <div><div class="progress-num">0 / 8</div><div class="progress-sub">erledigt</div></div>
+      <div class="bar-wrap"><div class="bar"><div class="bar-fill"></div></div><div class="bar-pct">0%</div></div>
+    </div>
+    <div class="checklist">
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">KI-Tool-Nutzung in der Arbeit deklarieren</div><div class="check-ref">AI-Act Art. 50 · FH-KI-Richtlinie</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Alle verwendeten KI-Tools (Name, Version, Zweck) gehören in Methodenteil oder Anhang. Beispiel: „Für die Literaturrecherche wurde ChatGPT-4o verwendet."</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">KI-generierte Inhalte kennzeichnen</div><div class="check-ref">AI-Act Art. 50 Abs. 2</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Texte, Bilder oder Grafiken, die direkt von einer KI erstellt wurden, müssen markiert sein — z. B. per Fußnote oder im Abbildungsverzeichnis.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Quellen überprüfen — KI halluziniert Referenzen</div><div class="check-ref">Wiss. Sorgfaltspflicht</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">KI erfindet häufig Quellen (Titel, Autor, DOI). Jede vorgeschlagene Referenz in der Originaldatenbank (Google Scholar, ACM, JSTOR) prüfen.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Keine personenbezogenen Daten in KI-Prompts</div><div class="check-ref">DSGVO Art. 5 Abs. 1 lit. f</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Interview- oder Umfragedaten dürfen nicht in externe KI-Dienste eingegeben werden. Stattdessen anonymisierte Daten oder lokale Modelle nutzen.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Urheberrecht bei KI-generierten Bildern klären</div><div class="check-ref">UrhG §§ 1, 10</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">KI-generierte Bilder sind in Österreich derzeit nicht urheberrechtlich geschützt. Die Nutzungsbedingungen des Dienstes (z. B. DALL·E) regeln die Verwendung separat.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Aktuelle FH-Joanneum KI-Richtlinie eingesehen</div><div class="check-ref">FH-interne Ordnung · Moodle</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Studiengänge können eigene KI-Regelungen haben. Aktuelle Version auf Moodle oder beim Studiengang abrufen — Richtlinien ändern sich mit dem AI-Act laufend.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Eigenständigkeitserklärung an KI-Nutzung angepasst</div><div class="check-ref">FH-Prüfungsordnung</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Die klassische Erklärung muss bei KI-Nutzung angepasst werden. Viele Studiengänge stellen eine aktualisierte Version bereit — mit Betreuung klären.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">NDA / Verschwiegenheit bei Unternehmenskooperation beachtet</div><div class="check-ref">Vertragsrecht · DSGVO</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Bei Kooperationsarbeiten: Prüfen, ob vertrauliche Unternehmensdaten in die KI dürfen. Ein NDA verbietet das meist explizit. Im Zweifel Rechtsabteilung kontaktieren.</div>
+    </div>
+    <div class="row"><button class="btn btn-primary" onclick="go('s-summary')">Fertig — Zusammenfassung →</button><button class="btn btn-secondary" onclick="go('s-scn-stud')">Zurück</button></div>
+    <p class="disclaimer">Lexi ist kein Ersatz für individuelle Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ CHECKLISTE · LEHRENDE ═════════════════ -->
+<section id="s-cl-lehr" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb"><a onclick="go('s-scn-lehr')" style="cursor:pointer">Lehrende</a> › <b>Checkliste</b></span></div>
+  <div class="wrap">
+    <div class="cl-head">
+      <h1>KI im Lehrbetrieb — AI-Act-Compliance</h1>
+      <div class="tags"><span class="tag">AI-Act</span><span class="tag">Transparenz</span><span class="tag">Prüfungsrecht</span></div>
+      <div class="meta"><span>8 Punkte</span><span>Aktualisiert: Aug. 2025 (Phase II)</span></div>
+    </div>
+    <div class="progress-box">
+      <div><div class="progress-num">0 / 8</div><div class="progress-sub">erledigt</div></div>
+      <div class="bar-wrap"><div class="bar"><div class="bar-fill"></div></div><div class="bar-pct">0%</div></div>
+    </div>
+    <div class="checklist">
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">KI-Einsatz in der LV transparent kommunizieren</div><div class="check-ref">AI-Act Art. 50 Abs. 1</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Wenn KI im Unterricht eingesetzt wird (Inhalte, Feedback, Bewertung), müssen Studierende informiert werden — besonders bei KI-gestütztem Grading.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">KI-generierte Prüfungsaufgaben kennzeichnen</div><div class="check-ref">AI-Act Art. 50 · neu ab Aug. 2025</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Prüfungsfragen, die maßgeblich von KI erstellt wurden, kennzeichnen oder zumindest intern dokumentieren. Die FH-Rechtsabteilung empfiehlt interne Dokumentation.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Regelung zum KI-Einsatz bei Prüfungen festlegen</div><div class="check-ref">Prüfungsordnung FH Joanneum</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Vor der Prüfung schriftlich festlegen, ob KI erlaubt, verboten oder eingeschränkt ist — und die Regelung in der LV-Beschreibung auf Moodle veröffentlichen.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Keine Studierenden-Daten in externe KI-Dienste</div><div class="check-ref">DSGVO Art. 5 · FH-Datenschutz</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Namen, Matrikelnummern, Noten oder Arbeiten nicht in ChatGPT & Co. hochladen. Für Feedback-Tools nur anonymisierte Versionen verwenden.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">KI-gestützte Bewertung menschlich verantworten</div><div class="check-ref">AI-Act Art. 14 — Human Oversight</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Finale Bewertungsentscheidungen müssen von einer Lehrperson getroffen und verantwortet werden. Vollautomatisierte Benotung ist nicht zulässig.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Eingesetzte KI-Systeme intern dokumentieren</div><div class="check-ref">AI-Act Kap. 3 — Dokumentationspflicht</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Eine interne Liste der genutzten KI-Tools inkl. Zweck und Datenkategorien hilft bei Audits und DSGVO-Compliance. Meldung an Datenschutzbeauftragte/n prüfen.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Verarbeitungsverzeichnis aktualisieren</div><div class="check-ref">DSGVO Art. 30</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Neue KI-Dienste müssen ins Verarbeitungsverzeichnis der FH aufgenommen werden. Kontakt: Datenschutzbeauftragte/r FH Joanneum.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Hochrisiko-KI (ab Aug. 2026) vorbereiten</div><div class="check-ref">AI-Act Anhang III</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Ab August 2026 gelten für Hochrisiko-KI im Bildungsbereich (z. B. Proctoring, automatisierte Auswahl) zusätzliche Anforderungen. Jetzt Einstufung prüfen.</div>
+    </div>
+    <div class="row"><button class="btn btn-primary" onclick="go('s-summary')">Fertig — Zusammenfassung →</button><button class="btn btn-secondary" onclick="go('s-scn-lehr')">Zurück</button></div>
+    <p class="disclaimer">Lexi ist kein Ersatz für individuelle Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ CHECKLISTE · IT-VERWALTUNG ═════════════════ -->
+<section id="s-cl-it" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb"><a onclick="go('s-scn-it')" style="cursor:pointer">IT-Verwaltung</a> › <b>Checkliste</b></span></div>
+  <div class="wrap">
+    <div class="cl-head">
+      <h1>Softwarebeschaffung & Datenschutz</h1>
+      <div class="tags"><span class="tag">DSGVO</span><span class="tag">DSFA</span><span class="tag">Vertragsrecht</span></div>
+      <div class="meta"><span>8 Punkte</span><span>Stand: Mai 2026</span></div>
+    </div>
+    <div class="progress-box">
+      <div><div class="progress-num">0 / 8</div><div class="progress-sub">erledigt</div></div>
+      <div class="bar-wrap"><div class="bar"><div class="bar-fill"></div></div><div class="bar-pct">0%</div></div>
+    </div>
+    <div class="checklist">
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Datenschutz-Folgenabschätzung (DSFA) prüfen</div><div class="check-ref">DSGVO Art. 35</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Bei voraussichtlich hohem Risiko für Betroffene (z. B. umfangreiche Profilbildung) ist vor Einführung eine DSFA durchzuführen und zu dokumentieren.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Auftragsverarbeitungsvertrag (AVV) abschließen</div><div class="check-ref">DSGVO Art. 28</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Verarbeitet der Anbieter Daten in eurem Auftrag, ist ein AVV zwingend. Er regelt Zweck, Dauer, TOM und Unterauftragsverarbeiter.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Serverstandort & Drittlandtransfer prüfen</div><div class="check-ref">DSGVO Art. 44 ff.</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Bei Servern außerhalb der EU/EWR braucht es eine Transfer-Grundlage (z. B. Angemessenheitsbeschluss oder Standardvertragsklauseln + Risikoanalyse).</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Verarbeitungsverzeichnis ergänzen</div><div class="check-ref">DSGVO Art. 30</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Jede neue Verarbeitungstätigkeit ist im Verzeichnis der FH zu erfassen: Zweck, Datenkategorien, Empfänger, Löschfristen.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Technische & organisatorische Maßnahmen (TOM)</div><div class="check-ref">DSGVO Art. 32</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Verschlüsselung, Zugriffskonzept, Protokollierung und Backups nachweisen lassen — angemessen zum Schutzbedarf der Daten.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Löschkonzept & Speicherdauer definieren</div><div class="check-ref">DSGVO Art. 17 · Art. 5</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Festlegen, wie lange Daten gespeichert werden und wie sie nach Vertragsende gelöscht oder zurückgegeben werden.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">Lizenz- & Nutzungsbedingungen prüfen</div><div class="check-ref">Vertragsrecht · Lizenzrecht</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Lizenzmodell, Nutzerzahl, Kündigungsfristen und Datenhoheit prüfen — auch wer bei Vertragsende Eigentümer der Daten ist.</div>
+
+      <div class="check-item" onclick="toggleCheck(this)"><div class="checkbox"></div><div class="check-body"><div class="check-title">KI-Komponenten auf AI-Act-Risikoklasse prüfen</div><div class="check-ref">AI-Act Art. 6 · Anhang III</div></div><button class="info-btn" onclick="toggleInfo(event)" aria-label="Mehr Infos">i</button></div>
+      <div class="info-expand">Enthält die Software KI, Risikoklasse bestimmen. Hochrisiko-Systeme im Bildungskontext lösen ab Aug. 2026 zusätzliche Pflichten aus.</div>
+    </div>
+    <div class="row"><button class="btn btn-primary" onclick="go('s-summary')">Fertig — Zusammenfassung →</button><button class="btn btn-secondary" onclick="go('s-scn-it')">Zurück</button></div>
+    <p class="disclaimer">Lexi ist kein Ersatz für individuelle Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ CHECKLISTEN-ÜBERSICHT ═════════════════ -->
+<section id="s-checklists" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb"><b>Alle Checklisten</b></span></div>
+  <div class="wrap">
+    <div class="h1">Checklisten</div>
+    <p class="lead">Nach Zielgruppe und Rechtsbereich. Filterbar nach Status.</p>
+    <button class="list-item" onclick="go('s-cl-stud')"><span class="li-type">Studium</span><div><h3>KI-Nutzung in der Bachelorarbeit</h3><p>Urheberrecht · AI-Act · DSGVO — 8 Punkte</p></div></button>
+    <button class="list-item" onclick="go('s-cl-lehr')"><span class="li-type">Lehre</span><div><h3>KI im Lehrbetrieb — AI-Act-Compliance</h3><p>Transparenz · Prüfungsrecht — 8 Punkte</p></div></button>
+    <button class="list-item" onclick="go('s-cl-it')"><span class="li-type">Verwaltung</span><div><h3>Softwarebeschaffung & Datenschutz</h3><p>DSGVO · DSFA · AVV — 8 Punkte</p></div></button>
+    <p class="disclaimer">Keine Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ WISSENSHUB ═════════════════ -->
+<section id="s-wissen" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb"><b>Wissenshub</b> › AI-Act</span></div>
+  <div class="wrap">
+    <div class="h1">AI-Act — was gilt an der FH?</div>
+    <p class="lead">Der EU AI Act tritt gestaffelt in Kraft und betrifft alle, die KI entwickeln, einsetzen oder damit lernen. Für Hochschulen gelten besondere Transparenz- und Kennzeichnungspflichten.</p>
+    <div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:18px">
+      <div class="eyebrow">Inkrafttretens-Phasen</div>
+      <div class="timeline">
+        <div class="tl past"><div class="dot"></div><div class="d">Feb 25</div><div class="l">Verbote</div></div>
+        <div class="tl past"><div class="dot"></div><div class="d">Aug 25</div><div class="l">Transparenz</div></div>
+        <div class="tl now"><div class="dot"></div><div class="d">Aug 26</div><div class="l">Hochrisiko-KI</div></div>
+        <div class="tl"><div class="dot"></div><div class="d">Aug 27</div><div class="l">Alle Systeme</div></div>
+      </div>
+    </div>
+    <div class="eyebrow">Passende Checklisten</div>
+    <button class="list-item" onclick="go('s-cl-lehr')"><span class="li-type">Lehre</span><div><h3>KI im Lehrbetrieb</h3><p>8 Punkte · Transparenzpflichten</p></div></button>
+    <button class="list-item" onclick="go('s-cl-stud')"><span class="li-type">Studium</span><div><h3>KI in der Bachelorarbeit</h3><p>8 Punkte · Kennzeichnung & Quellen</p></div></button>
+    <p class="disclaimer">Quellen: EUR-Lex (AI-Act), RIS · Keine Rechtsberatung · Stand: Mai 2026</p>
+  </div>
+</section>
+
+<!-- ═════════════════ ZUSAMMENFASSUNG ═════════════════ -->
+<section id="s-summary" class="screen">
+  <div class="subhead"><img src="logo.svg" alt="Lexi" onclick="go('s-home')" style="cursor:pointer"><span class="crumb"><b>Zusammenfassung</b></span></div>
+  <div class="wrap">
+    <div class="summary">
+      <img class="ic" src="avatar.svg" alt="">
+      <h2>Checkliste durchgearbeitet!</h2>
+      <p>Du hast deine rechtlichen Punkte durchgesehen. Lade dir die ausgefüllte Liste als PDF herunter — als Anhang oder interne Doku.</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn btn-primary" onclick="alert('Demo: PDF würde jetzt erstellt werden.')">PDF exportieren ↓</button>
+        <button class="btn btn-secondary" onclick="go('s-home')">Neue Checkliste</button>
+      </div>
+    </div>
+    <p class="disclaimer">Lexi ist kein Ersatz für individuelle Rechtsberatung · Stand: Mai 2026 · FH Joanneum</p>
+  </div>
+</section>
+
+</div><!-- /#app -->
+
+<!-- ══════ BOTTOM-NAV (Mobile) ══════ -->
+<nav class="bottomnav">
+  <button class="bn active" data-nav="s-home" onclick="go('s-home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Start</span>
+  </button>
+  <button class="bn" data-nav="s-home" onclick="go('s-home');scrollToScn()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Szenarien</span>
+  </button>
+  <button class="bn" data-nav="s-checklists" onclick="go('s-checklists')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Checklisten</span>
+  </button>
+  <button class="bn" data-nav="s-wissen" onclick="go('s-wissen')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Wissen</span>
+  </button>
+</nav>
+
+<script>
+// ── State / Navigation ──────────────────────────────────────────────
+const state={history:[]};
+const NAMES={
+  's-home':'Start','s-scn-stud':'Szenario · Studierende','s-scn-lehr':'Szenario · Lehrende',
+  's-scn-it':'Szenario · IT-Verwaltung','s-cl-stud':'Checkliste · Bachelorarbeit',
+  's-cl-lehr':'Checkliste · Lehrbetrieb','s-cl-it':'Checkliste · Softwarebeschaffung',
+  's-checklists':'Alle Checklisten','s-wissen':'Wissenshub · AI-Act','s-summary':'Zusammenfassung'
+};
+
+function go(id){
+  const cur=document.querySelector('.screen.active');
+  if(cur){ if(cur.id!==id) state.history.push(cur.id); cur.classList.remove('active'); }
+  const next=document.getElementById(id);
+  if(next){ next.classList.add('active'); window.scrollTo({top:0,behavior:'smooth'}); }
+  updateUI();
+}
+function goBack(){
+  if(!state.history.length) return;
+  const prev=state.history.pop();
+  document.querySelector('.screen.active')?.classList.remove('active');
+  document.getElementById(prev)?.classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+  updateUI();
+}
+function updateUI(){
+  const id=document.querySelector('.screen.active')?.id||'';
+  document.getElementById('ind').textContent=NAMES[id]||id;
+  document.getElementById('back').disabled=state.history.length===0;
+  // Nav-Highlight (mappt Detailscreens grob auf die Top-Level-Tabs)
+  const map={'s-scn-stud':'s-home','s-scn-lehr':'s-home','s-scn-it':'s-home','s-cl-stud':'s-checklists','s-cl-lehr':'s-checklists','s-cl-it':'s-checklists','s-summary':'s-checklists'};
+  const act=map[id]||id;
+  document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===act));
+}
+function scrollToScn(){ setTimeout(()=>document.getElementById('scn-anchor')?.scrollIntoView({behavior:'smooth'}),120); }
+
+// ── Checklist ───────────────────────────────────────────────────────
+function toggleCheck(el){
+  const on=el.classList.toggle('checked');
+  el.querySelector('.checkbox').textContent=on?'✓':'';
+  const scr=el.closest('.screen');
+  const total=scr.querySelectorAll('.checklist .check-item').length;
+  const done=scr.querySelectorAll('.checklist .check-item.checked').length;
+  const pct=Math.round(done/total*100);
+  scr.querySelector('.progress-num').textContent=done+' / '+total;
+  scr.querySelector('.bar-fill').style.width=pct+'%';
+  scr.querySelector('.bar-pct').textContent=pct+'%';
+}
+function toggleInfo(e){
+  e.stopPropagation();
+  const info=e.currentTarget.closest('.check-item').nextElementSibling;
+  if(info&&info.classList.contains('info-expand')) info.classList.toggle('open');
+}
+
+updateUI();
+</script>
+</body>
+</html>
